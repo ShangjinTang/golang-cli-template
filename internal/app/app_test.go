@@ -8,6 +8,9 @@ import (
 
 	"github.com/ShangjinTang/golang-cli-template/internal/cmdutil"
 	"github.com/ShangjinTang/golang-cli-template/internal/iostreams"
+	"github.com/spf13/cobra"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
 func TestExitCode(t *testing.T) {
@@ -29,6 +32,36 @@ func TestExitCode(t *testing.T) {
 				t.Errorf("exitCode() = %d, want %d", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestRecordExecutionSpanAttributes(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	defer func() { _ = provider.Shutdown(context.Background()) }()
+	_, span := provider.Tracer("test").Start(context.Background(), "cli.execute")
+	cmd := &cobra.Command{Use: "show"}
+	cmd.SetArgs(nil)
+	root := &cobra.Command{Use: "template"}
+	root.AddCommand(cmd)
+
+	recordExecutionSpan(span, cmd, errors.New("failed"), 1)
+	span.End()
+
+	spans := recorder.Ended()
+	if len(spans) != 1 {
+		t.Fatalf("ended spans = %d, want 1", len(spans))
+	}
+	attributes := spans[0].Attributes()
+	want := map[string]any{"cli.command": "template show", "cli.exit_code": int64(1), "cli.interrupted": false}
+	for key, value := range want {
+		for _, attribute := range attributes {
+			if string(attribute.Key) == key && attribute.Value.AsInterface() == value {
+				goto found
+			}
+		}
+		t.Errorf("attribute %s = not found with value %v; got %v", key, value, attributes)
+	found:
 	}
 }
 

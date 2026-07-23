@@ -1,13 +1,14 @@
-package interaction
+// Package env contains small, dependency-free environment helpers.
+package env
 
 import (
 	"fmt"
 	"strings"
 )
 
-// ParseBoolEnv strictly parses a boolean environment variable while preserving
+// ParseBool strictly parses a boolean environment variable while preserving
 // the distinction between an unset variable and an explicitly false value.
-func ParseBoolEnv(lookup func(string) (string, bool), name string) (value bool, set bool, err error) {
+func ParseBool(lookup func(string) (string, bool), name string) (value bool, set bool, err error) {
 	raw, set := lookup(name)
 	if !set {
 		return false, false, nil

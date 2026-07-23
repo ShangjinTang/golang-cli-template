@@ -32,8 +32,16 @@ old_name=golang-cli-template
 old_module=github.com/ShangjinTang/golang-cli-template
 old_prefix=GOLANG_CLI_TEMPLATE_
 new_prefix=$(printf '%s' "$new_name" | tr '[:lower:]-' '[:upper:]_')_
+old_cmd_dir="cmd/$old_name"
+new_cmd_dir="cmd/$new_name"
 
-for file in $(git ls-files '*.go' 'go.mod' 'Makefile' 'README.md' 'docs/*.md' 2>/dev/null); do
+if [ -d "$old_cmd_dir" ] && [ -e "$new_cmd_dir" ]; then
+  printf '%s\n' "cannot rename: $new_cmd_dir already exists" >&2
+  exit 1
+fi
+
+for file in $(git ls-files --cached --others --exclude-standard -- '*.go' 'go.mod' 'Makefile' 'README.md' 'docs/*.md' 2>/dev/null); do
+  [ -f "$file" ] || continue
   tmp_file=$(mktemp "${TMPDIR:-/tmp}/rename.XXXXXX")
   trap 'rm -f "$tmp_file"' EXIT HUP INT TERM
   sed \
@@ -47,5 +55,9 @@ for file in $(git ls-files '*.go' 'go.mod' 'Makefile' 'README.md' 'docs/*.md' 2>
   rm -f "$tmp_file"
   trap - EXIT HUP INT TERM
 done
+
+if [ -d "$old_cmd_dir" ]; then
+  mv "$old_cmd_dir" "$new_cmd_dir"
+fi
 
 printf '%s\n' "renamed template to $new_name ($new_module)"

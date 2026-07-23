@@ -8,7 +8,7 @@ import (
 	"github.com/ShangjinTang/golang-cli-template/internal/cmd/namespace"
 	"github.com/ShangjinTang/golang-cli-template/internal/cmd/version"
 	"github.com/ShangjinTang/golang-cli-template/internal/cmdutil"
-	"github.com/ShangjinTang/golang-cli-template/internal/interaction"
+	"github.com/ShangjinTang/golang-cli-template/internal/env"
 	"github.com/ShangjinTang/golang-cli-template/internal/observability"
 	"github.com/spf13/cobra"
 )
@@ -43,11 +43,11 @@ func finalize(f *cmdutil.Factory, cmd *cobra.Command) error {
 	if f == nil || f.Interaction == nil || f.IOStreams == nil || f.GlobalOptions == nil || f.LookupEnv == nil {
 		return fmt.Errorf("root command is not configured")
 	}
-	noPrompt, _, err := interaction.ParseBoolEnv(f.LookupEnv, "GOLANG_CLI_TEMPLATE_NO_PROMPT")
+	noPrompt, _, err := env.ParseBool(f.LookupEnv, "GOLANG_CLI_TEMPLATE_NO_PROMPT")
 	if err != nil {
 		return cmdutil.NewUsageError(err)
 	}
-	forceTTY, _, err := interaction.ParseBoolEnv(f.LookupEnv, "GOLANG_CLI_TEMPLATE_FORCE_TTY")
+	forceTTY, _, err := env.ParseBool(f.LookupEnv, "GOLANG_CLI_TEMPLATE_FORCE_TTY")
 	if err != nil {
 		return cmdutil.NewUsageError(err)
 	}

@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/ShangjinTang/golang-cli-template/internal/interaction"
+	"github.com/ShangjinTang/golang-cli-template/internal/env"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/propagation"
@@ -103,14 +103,14 @@ func (r *Runtime) setOTLPTracer(ctx context.Context, opts Options) error {
 }
 
 func tracingEnabled(lookup func(string) (string, bool)) (bool, error) {
-	disabled, _, err := interaction.ParseBoolEnv(lookup, "OTEL_SDK_DISABLED")
+	disabled, _, err := env.ParseBool(lookup, "OTEL_SDK_DISABLED")
 	if err != nil {
 		return false, err
 	}
 	if disabled {
 		return false, nil
 	}
-	enabled, _, err := interaction.ParseBoolEnv(lookup, "GOLANG_CLI_TEMPLATE_TELEMETRY")
+	enabled, _, err := env.ParseBool(lookup, "GOLANG_CLI_TEMPLATE_TELEMETRY")
 	return enabled, err
 }
 

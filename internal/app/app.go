@@ -17,8 +17,10 @@ import (
 	"github.com/ShangjinTang/golang-cli-template/internal/iostreams"
 	"github.com/ShangjinTang/golang-cli-template/internal/observability"
 	"github.com/ShangjinTang/golang-cli-template/internal/version"
+	"github.com/spf13/cobra"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Main runs the application with process defaults and returns its exit code.
@@ -47,10 +49,7 @@ func run(ctx context.Context, opts RunOptions, signalContext bool) int {
 	if opts.LookupEnv == nil {
 		opts.LookupEnv = os.LookupEnv
 	}
-	streams := iostreams.System()
-	if opts.IOStreams != nil {
-		streams = opts.IOStreams
-	}
+	streams := opts.IOStreams
 	runtime, err := observability.Setup(ctx, observability.Options{
 		ServiceName:    "golang-cli-template",
 		ServiceVersion: version.Version,
@@ -91,16 +90,7 @@ func run(ctx context.Context, opts RunOptions, signalContext bool) int {
 	ctx, span := runtime.Tracer.Start(ctx, "cli.execute")
 	executed, err := cmd.ExecuteContextC(ctx)
 	code := exitCode(err, signalContext && ctx.Err() != nil)
-	if executed != nil {
-		span.SetAttributes(attribute.String("cli.command", executed.CommandPath()))
-	}
-	span.SetAttributes(attribute.Int("cli.exit_code", code))
-	if code == 130 {
-		span.SetAttributes(attribute.Bool("cli.interrupted", true))
-	} else if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-	}
+	recordExecutionSpan(span, executed, err, code)
 	span.End()
 	if err != nil {
 		fmt.Fprintf(streams.ErrOut, "error: %s\n", err)
@@ -111,4 +101,18 @@ func run(ctx context.Context, opts RunOptions, signalContext bool) int {
 		runtime.Logger.WarnContext(ctx, "trace shutdown failed", "error", shutdownErr)
 	}
 	return code
+}
+
+func recordExecutionSpan(span trace.Span, executed *cobra.Command, err error, code int) {
+	if executed != nil {
+		span.SetAttributes(attribute.String("cli.command", executed.CommandPath()))
+	}
+	span.SetAttributes(
+		attribute.Int("cli.exit_code", code),
+		attribute.Bool("cli.interrupted", code == 130),
+	)
+	if code != 130 && err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+	}
 }
