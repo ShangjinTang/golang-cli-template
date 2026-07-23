@@ -40,14 +40,24 @@ if [ -d "$old_cmd_dir" ] && [ -e "$new_cmd_dir" ]; then
   exit 1
 fi
 
+# Two-phase replacement. The module path contains the bare name as a suffix
+# (github.com/ShangjinTang/golang-cli-template), so a global bare-name
+# substitution would also rewrite any user-supplied module path that happens to
+# contain the old name (e.g. github.com/x/golang-cli-template-addon). Pin the
+# module path to a placeholder before the bare-name pass, then restore it.
+# The placeholder must not contain the old name or prefix, or the later passes
+# would corrupt it.
+placeholder='__MODULE_PATH_PLACEHOLDER_9f2a7c__'
+
 for file in $(git ls-files --cached --others --exclude-standard -- '*.go' 'go.mod' 'Makefile' 'README.md' 'docs/*.md' 2>/dev/null); do
   [ -f "$file" ] || continue
   tmp_file=$(mktemp "${TMPDIR:-/tmp}/rename.XXXXXX")
   trap 'rm -f "$tmp_file"' EXIT HUP INT TERM
   sed \
-    -e "s|$old_module|$new_module|g" \
+    -e "s|$old_module|$placeholder|g" \
     -e "s|$old_prefix|$new_prefix|g" \
     -e "s|$old_name|$new_name|g" \
+    -e "s|$placeholder|$new_module|g" \
     "$file" > "$tmp_file"
   if ! cmp -s "$file" "$tmp_file"; then
     mv "$tmp_file" "$file"

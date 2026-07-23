@@ -51,7 +51,7 @@ func run(ctx context.Context, opts RunOptions, signalContext bool) int {
 	}
 	streams := opts.IOStreams
 	runtime, err := observability.Setup(ctx, observability.Options{
-		ServiceName:    "golang-cli-template",
+		ServiceName:    version.Name,
 		ServiceVersion: version.Version,
 		ErrOut:         streams.ErrOut,
 		LookupEnv:      opts.LookupEnv,

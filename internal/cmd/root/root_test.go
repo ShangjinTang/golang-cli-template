@@ -22,7 +22,7 @@ func newTestRoot() (*bytes.Buffer, *cobra.Command) {
 		LookupEnv:     func(string) (string, bool) { return "", false },
 		Logger:        slog.New(slog.NewTextHandler(&stderr, nil)),
 		SetLogLevel:   func(slog.Level) {},
-		Version:       version.Info{Version: "test", Commit: "test", Date: "test"},
+		Version:       version.Info{Name: version.Name, Version: "test", Commit: "test", Date: "test"},
 	}
 	factory.Interaction.IO = factory.IOStreams
 	return &stdout, NewCmdRoot(factory)
@@ -47,7 +47,7 @@ func TestNewCmdRootVersion(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
-	if got := stdout.String(); got != "golang-cli-template test\ncommit: test\nbuilt: test\n" {
+	if got := stdout.String(); got != version.Name+" test\ncommit: test\nbuilt: test\n" {
 		t.Errorf("version output = %q", got)
 	}
 }

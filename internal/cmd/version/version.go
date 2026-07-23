@@ -36,7 +36,8 @@ func (o *Options) Run(_ context.Context) error {
 	info := o.Factory.Version
 	_, err := fmt.Fprintf(
 		o.Factory.IOStreams.Out,
-		"golang-cli-template %s\ncommit: %s\nbuilt: %s\n",
+		"%s %s\ncommit: %s\nbuilt: %s\n",
+		info.Name,
 		info.Version,
 		info.Commit,
 		info.Date,

@@ -16,14 +16,14 @@ func TestOptionsRun(t *testing.T) {
 	var output bytes.Buffer
 	opts := Options{Factory: &cmdutil.Factory{
 		IOStreams: &iostreams.IOStreams{Out: &output},
-		Version:   buildversion.Info{Version: "v1.2.3", Commit: "abc123", Date: "2026-07-23"},
+		Version:   buildversion.Info{Name: buildversion.Name, Version: "v1.2.3", Commit: "abc123", Date: "2026-07-23"},
 	}}
 
 	if err := opts.Run(context.Background()); err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
 
-	const want = "golang-cli-template v1.2.3\ncommit: abc123\nbuilt: 2026-07-23\n"
+	want := buildversion.Name + " v1.2.3\ncommit: abc123\nbuilt: 2026-07-23\n"
 	if got := output.String(); got != want {
 		t.Errorf("Run() output = %q, want %q", got, want)
 	}
