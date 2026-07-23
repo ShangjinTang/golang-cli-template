@@ -1,0 +1,6 @@
+# Test / coverage artifacts
+*.out
+*.test
+
+# Editor / OS
+.DS_Store

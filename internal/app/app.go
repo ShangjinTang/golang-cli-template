@@ -57,7 +57,7 @@ func run(ctx context.Context, opts RunOptions, signalContext bool) int {
 		LookupEnv:      opts.LookupEnv,
 	})
 	if err != nil {
-		fmt.Fprintf(streams.ErrOut, "error: %s\n", err)
+		_, _ = fmt.Fprintf(streams.ErrOut, "error: %s\n", err)
 		return 1
 	}
 	globalOptions := &cmdutil.GlobalOptions{}
@@ -93,7 +93,7 @@ func run(ctx context.Context, opts RunOptions, signalContext bool) int {
 	recordExecutionSpan(span, executed, err, code)
 	span.End()
 	if err != nil {
-		fmt.Fprintf(streams.ErrOut, "error: %s\n", err)
+		_, _ = fmt.Fprintf(streams.ErrOut, "error: %s\n", err)
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
