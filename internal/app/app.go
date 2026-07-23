@@ -7,12 +7,16 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/ShangjinTang/golang-cli-template/internal/cmd/root"
 	"github.com/ShangjinTang/golang-cli-template/internal/cmdutil"
 	"github.com/ShangjinTang/golang-cli-template/internal/interaction"
 	"github.com/ShangjinTang/golang-cli-template/internal/iostreams"
+	"github.com/ShangjinTang/golang-cli-template/internal/observability"
 	"github.com/ShangjinTang/golang-cli-template/internal/version"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
 
 // Main runs the application with process defaults and returns its exit code.
@@ -45,19 +49,52 @@ func run(ctx context.Context, opts RunOptions, signalContext bool) int {
 	if opts.IOStreams != nil {
 		streams = opts.IOStreams
 	}
+	runtime, err := observability.Setup(ctx, observability.Options{
+		ServiceName:    "golang-cli-template",
+		ServiceVersion: version.Version,
+		ErrOut:         streams.ErrOut,
+		LookupEnv:      opts.LookupEnv,
+	})
+	if err != nil {
+		fmt.Fprintf(streams.ErrOut, "error: %s\n", err)
+		return 1
+	}
 	globalOptions := &cmdutil.GlobalOptions{}
 	factory := &cmdutil.Factory{
-		IOStreams:     streams,
-		Interaction:   &interaction.Interaction{IO: streams},
-		GlobalOptions: globalOptions,
-		LookupEnv:     opts.LookupEnv,
-		Version:       version.Current(),
+		IOStreams:      streams,
+		Interaction:    &interaction.Interaction{IO: streams},
+		GlobalOptions:  globalOptions,
+		LookupEnv:      opts.LookupEnv,
+		Logger:         runtime.Logger,
+		SetLogLevel:    runtime.SetLevel,
+		TracerProvider: runtime.TracerProvider,
+		Tracer:         runtime.Tracer,
+		Propagator:     runtime.Propagator,
+		Version:        version.Current(),
 	}
 	cmd := root.NewCmdRoot(factory)
 	cmd.SetArgs(opts.Args)
-	if err := cmd.ExecuteContext(ctx); err != nil {
-		fmt.Fprintf(streams.ErrOut, "error: %s\n", err)
-		return exitCode(err, signalContext && ctx.Err() != nil)
+	ctx, span := runtime.Tracer.Start(ctx, "cli.execute")
+	executed, err := cmd.ExecuteContextC(ctx)
+	code := exitCode(err, signalContext && ctx.Err() != nil)
+	if executed != nil {
+		span.SetAttributes(attribute.String("cli.command", executed.CommandPath()))
 	}
-	return 0
+	span.SetAttributes(attribute.Int("cli.exit_code", code))
+	if code == 130 {
+		span.SetAttributes(attribute.Bool("cli.interrupted", true))
+	} else if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+	}
+	span.End()
+	if err != nil {
+		fmt.Fprintf(streams.ErrOut, "error: %s\n", err)
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if shutdownErr := runtime.Shutdown(shutdownCtx); shutdownErr != nil {
+		runtime.Logger.WarnContext(ctx, "trace shutdown failed", "error", shutdownErr)
+	}
+	return code
 }

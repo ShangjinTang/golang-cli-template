@@ -2,6 +2,7 @@ package root
 
 import (
 	"bytes"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -19,6 +20,8 @@ func newTestRoot() (*bytes.Buffer, *cobra.Command) {
 		Interaction:   &interaction.Interaction{},
 		GlobalOptions: &cmdutil.GlobalOptions{},
 		LookupEnv:     func(string) (string, bool) { return "", false },
+		Logger:        slog.New(slog.NewTextHandler(&stderr, nil)),
+		SetLogLevel:   func(slog.Level) {},
 		Version:       version.Info{Version: "test", Commit: "test", Date: "test"},
 	}
 	factory.Interaction.IO = factory.IOStreams
@@ -46,5 +49,32 @@ func TestNewCmdRootVersion(t *testing.T) {
 	}
 	if got := stdout.String(); got != "golang-cli-template test\ncommit: test\nbuilt: test\n" {
 		t.Errorf("version output = %q", got)
+	}
+}
+
+func TestLogLevelFlagOverridesEnvironment(t *testing.T) {
+	streams := iostreams.Test()
+	var got slog.Level
+	factory := &cmdutil.Factory{
+		IOStreams:     streams.IO,
+		Interaction:   &interaction.Interaction{IO: streams.IO},
+		GlobalOptions: &cmdutil.GlobalOptions{},
+		LookupEnv: func(name string) (string, bool) {
+			if name == "GOLANG_CLI_TEMPLATE_LOG_LEVEL" {
+				return "error", true
+			}
+			return "", false
+		},
+		Logger:      slog.New(slog.NewTextHandler(streams.Stderr, nil)),
+		SetLogLevel: func(level slog.Level) { got = level },
+		Version:     version.Info{},
+	}
+	cmd := NewCmdRoot(factory)
+	cmd.SetArgs([]string{"--log-level", "debug", "version"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if got != slog.LevelDebug {
+		t.Errorf("log level = %v, want debug", got)
 	}
 }
