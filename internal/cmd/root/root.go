@@ -4,6 +4,8 @@ package root
 import (
 	"fmt"
 
+	"github.com/ShangjinTang/golang-cli-template/internal/cmd/config"
+	"github.com/ShangjinTang/golang-cli-template/internal/cmd/namespace"
 	"github.com/ShangjinTang/golang-cli-template/internal/cmd/version"
 	"github.com/ShangjinTang/golang-cli-template/internal/cmdutil"
 	"github.com/ShangjinTang/golang-cli-template/internal/interaction"
@@ -23,6 +25,8 @@ func NewCmdRoot(f *cmdutil.Factory) *cobra.Command {
 	cmd.SetErr(f.IOStreams.ErrOut)
 	cmd.PersistentFlags().BoolVar(&f.GlobalOptions.NoPrompt, "no-prompt", false, "disable interactive prompts")
 	cmd.PersistentFlags().StringVar(&f.GlobalOptions.LogLevel, "log-level", "", "set log level: debug, info, warn, or error")
+	cmd.PersistentFlags().StringVar(&f.GlobalOptions.Config, "config", "", "path to configuration file")
+	cmd.PersistentFlags().StringVar(&f.GlobalOptions.Context, "context", "", "configuration context")
 	cmd.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
 		return finalize(f, cmd)
 	}
@@ -30,6 +34,8 @@ func NewCmdRoot(f *cmdutil.Factory) *cobra.Command {
 		return cmdutil.NewUsageError(err)
 	})
 	cmd.AddCommand(version.NewCmdVersion(f))
+	cmd.AddCommand(config.NewCmdConfig(f))
+	cmd.AddCommand(namespace.NewCmdNamespace(f))
 	return cmd
 }
 
@@ -60,5 +66,13 @@ func finalize(f *cmdutil.Factory, cmd *cobra.Command) error {
 		return fmt.Errorf("root command logger is not configured")
 	}
 	f.SetLogLevel(level)
+	f.GlobalOptions.ConfigFlagSet = cmd.Flags().Changed("config")
+	f.GlobalOptions.ContextFlagSet = cmd.Flags().Changed("context")
+	if f.GlobalOptions.ConfigFlagSet && f.GlobalOptions.Config == "" {
+		return cmdutil.NewUsageError(fmt.Errorf("--config cannot be empty"))
+	}
+	if f.GlobalOptions.ContextFlagSet && f.GlobalOptions.Context == "" {
+		return cmdutil.NewUsageError(fmt.Errorf("--context cannot be empty"))
+	}
 	return nil
 }

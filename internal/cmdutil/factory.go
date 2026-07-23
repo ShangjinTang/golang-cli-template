@@ -4,6 +4,7 @@ package cmdutil
 import (
 	"log/slog"
 
+	"github.com/ShangjinTang/golang-cli-template/internal/config"
 	"github.com/ShangjinTang/golang-cli-template/internal/interaction"
 	"github.com/ShangjinTang/golang-cli-template/internal/iostreams"
 	"github.com/ShangjinTang/golang-cli-template/internal/version"
@@ -23,5 +24,6 @@ type Factory struct {
 	TracerProvider trace.TracerProvider
 	Tracer         trace.Tracer
 	Propagator     propagation.TextMapPropagator
+	Config         func() (*config.Config, error)
 	Version        version.Info
 }

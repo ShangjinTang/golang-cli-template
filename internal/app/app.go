@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/ShangjinTang/golang-cli-template/internal/cmd/root"
 	"github.com/ShangjinTang/golang-cli-template/internal/cmdutil"
+	"github.com/ShangjinTang/golang-cli-template/internal/config"
 	"github.com/ShangjinTang/golang-cli-template/internal/interaction"
 	"github.com/ShangjinTang/golang-cli-template/internal/iostreams"
 	"github.com/ShangjinTang/golang-cli-template/internal/observability"
@@ -60,6 +62,17 @@ func run(ctx context.Context, opts RunOptions, signalContext bool) int {
 		return 1
 	}
 	globalOptions := &cmdutil.GlobalOptions{}
+	loadConfig := sync.OnceValues(func() (*config.Config, error) {
+		result, err := config.Load(config.LoadOptions{
+			ExplicitPath: globalOptions.Config,
+			FlagSet:      globalOptions.ConfigFlagSet,
+			LookupEnv:    opts.LookupEnv,
+		})
+		if err != nil {
+			return nil, err
+		}
+		return result.Config, nil
+	})
 	factory := &cmdutil.Factory{
 		IOStreams:      streams,
 		Interaction:    &interaction.Interaction{IO: streams},
@@ -70,6 +83,7 @@ func run(ctx context.Context, opts RunOptions, signalContext bool) int {
 		TracerProvider: runtime.TracerProvider,
 		Tracer:         runtime.Tracer,
 		Propagator:     runtime.Propagator,
+		Config:         loadConfig,
 		Version:        version.Current(),
 	}
 	cmd := root.NewCmdRoot(factory)
